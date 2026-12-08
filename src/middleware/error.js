@@ -13,3 +13,4 @@ exports.errorHandler = (err, _req, res, _next) => {
     ...(err.details ? { details: err.details } : {}),
   })
 }
+ 
