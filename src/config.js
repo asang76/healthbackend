@@ -6,7 +6,8 @@ const config = {
   jwtSecret: process.env.JWT_SECRET || "dev-secret-change-me",
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || "30d",
   corsOrigin: process.env.CORS_ORIGIN || "*",
-  isProd: process.env.NODE_ENV === "production",
+  // Render sets RENDER=true; treat it as production even if NODE_ENV is missing.
+  isProd: process.env.NODE_ENV === "production" || !!process.env.RENDER,
 }
 
 if (config.isProd && config.jwtSecret === "dev-secret-change-me") {

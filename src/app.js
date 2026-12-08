@@ -7,6 +7,8 @@ const config = require("./config")
 const { notFound, errorHandler } = require("./middleware/error")
 
 const app = express()
+// Hosts like Render sit behind a proxy: use the client IP it forwards (for rate limiting).
+if (config.isProd) app.set("trust proxy", 1)
 app.use(helmet())
 app.use(cors({ origin: config.corsOrigin === "*" ? true : config.corsOrigin.split(",") }))
 app.use(express.json({ limit: "100kb" }))
