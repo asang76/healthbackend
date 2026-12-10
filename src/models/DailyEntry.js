@@ -1,5 +1,7 @@
 const mongoose = require("mongoose")
 
+const C = require("../constants")
+
 /**
  * One document per user per day ("yyyy-MM-dd", the phone's local day).
  * Holds the check-in, quick logs (water/meals) and the health data synced from the phone.
@@ -14,16 +16,22 @@ const dailyEntrySchema = new mongoose.Schema(
     meals: { type: Number, default: 0, min: 0 },
     meditated: { type: Boolean, default: false },
 
-    // Health Connect summary
+    // Health Connect summary. `healthSource` and `healthMeasuredAt` make the
+    // wearable-vs-typed precedence in PUT /api/days/sync decidable, so a later, worse
+    // sync can never regress a better value.
     steps: Number,
     sleepHours: Number,
     weightKg: Number,
     restingHeartRate: Number,
+    activeKcal: Number,
+    healthSource: { type: String, enum: C.DATA_SOURCES },
+    healthMeasuredAt: Date,
+    weightMeasuredAt: Date,
 
     // Daily check-in (utils/checkIn.ts)
     checkIn: {
       answers: {
-        focus: { type: String, enum: ["strength", "cardio", "fatBurn", "mobility", "recovery", "plan"] },
+        focus: { type: String, enum: C.FOCUS_IDS },
         minutes: { type: Number, enum: [15, 30, 45, 60] },
         sleepHours: Number,
         rested: { type: Number, min: 1, max: 4 },
@@ -32,7 +40,9 @@ const dailyEntrySchema = new mongoose.Schema(
         soreness: { type: Number, min: 0, max: 3 },
         pain: {
           hasPain: Boolean,
-          location: String,
+          // Closed to the app's PainLocationId union, so services/guardrails.js can key
+          // its avoid-map off it.
+          location: { type: String, enum: C.PAIN_LOCATIONS },
           level: { type: Number, min: 1, max: 10 },
         },
       },

@@ -2,6 +2,9 @@ const express = require("express")
 const { z } = require("zod")
 const DailyEntry = require("../models/DailyEntry")
 const auth = require("../middleware/auth")
+const { liftCheckIn } = require("./compat")
+const { syncSchema, syncDay } = require("../services/daySync")
+const { triggerGeneration } = require("../services/planService")
 const { checkInAnswersSchema } = require("./schemas")
 const { wrap, validate, todayStr, dateStr, addDays, HttpError } = require("../utils/http")
 
@@ -41,6 +44,30 @@ router.get(
   }),
 )
 
+// ---- one combined flush for a whole day ------------------------------------
+// The app can queue everything offline and send it in one request when a workout finishes.
+// Idempotent: replaying the same payload leaves the same state. See services/daySync.js
+// for the wearable-vs-typed precedence rules.
+router.put(
+  "/sync",
+  validate(syncSchema),
+  wrap(async (req, res) => {
+    const date = resolveDate(req)
+    const { entry, skipped } = await syncDay(req.user.id, date, req.body)
+
+    // The flush that finishes a check-in starts the plan too, without blocking.
+    const completed = !!(req.body.checkIn && req.body.checkIn.completed)
+    const plan = completed ? await triggerGeneration(req.user, date) : undefined
+
+    res.json({
+      ...view(entry, date),
+      ...(skipped.length ? { skipped } : {}),
+      ...(plan ? { plan } : {}),
+      goals: { waterMl: WATER_GOAL_ML, steps: STEPS_GOAL },
+    })
+  }),
+)
+
 // ---- quick logs (Track tab) -------------------------------------------------
 router.post(
   "/water",
@@ -73,15 +100,48 @@ router.post(
 )
 
 // ---- daily check-in ----------------------------------------------------------
-// Merge answers step by step, exactly like `updateCheckIn`.
+// Merge answers step by step, exactly like `updateCheckIn`. Accepts both the nested
+// `{answers, date}` shape and the app's flat blob (see routes/compat.js), and `completed`
+// inline — so one request from the phone can merge the answers and finish the check-in.
 router.patch(
   "/checkin",
-  validate(z.object({ answers: checkInAnswersSchema, date: dateStr.optional() })),
+  validate(
+    z.preprocess(
+      liftCheckIn,
+      z
+        .object({
+          answers: checkInAnswersSchema.default({}),
+          date: dateStr.optional(),
+          completed: z.boolean().optional(),
+          completedAt: z.coerce.date().optional(),
+        })
+        .strict(),
+    ),
+  ),
   wrap(async (req, res) => {
+    const { answers, completed, completedAt } = req.body
     const $set = {}
-    for (const [k, v] of Object.entries(req.body.answers)) $set[`checkIn.answers.${k}`] = v
+    const $unset = {}
+    for (const [k, v] of Object.entries(answers)) $set[`checkIn.answers.${k}`] = v
+
+    if (completed === true) {
+      $set["checkIn.completed"] = true
+      $set["checkIn.completedAt"] = completedAt || new Date()
+    } else if (completed === false) {
+      $set["checkIn.completed"] = false
+      // Mongoose drops `undefined` from $set, so clearing needs $unset.
+      $unset["checkIn.completedAt"] = ""
+    }
+
     if (!Object.keys($set).length) throw new HttpError(400, "No answers sent")
-    res.json(await upsert(req.user.id, resolveDate(req), { $set }))
+    const update = Object.keys($unset).length ? { $set, $unset } : { $set }
+    const date = resolveDate(req)
+    const entry = await upsert(req.user.id, date, update)
+
+    // Finishing the check-in starts the plan without blocking this response, so it is
+    // usually ready by the time Home mounts.
+    const plan = completed === true ? await triggerGeneration(req.user, date) : undefined
+    res.json({ ...entry.toJSON(), ...(plan ? { plan } : {}) })
   }),
 )
 
@@ -89,11 +149,12 @@ router.post(
   "/checkin/complete",
   validate(z.object({ date: dateStr.optional() })),
   wrap(async (req, res) => {
-    res.json(
-      await upsert(req.user.id, resolveDate(req), {
-        $set: { "checkIn.completed": true, "checkIn.completedAt": new Date() },
-      }),
-    )
+    const date = resolveDate(req)
+    const entry = await upsert(req.user.id, date, {
+      $set: { "checkIn.completed": true, "checkIn.completedAt": new Date() },
+    })
+    const plan = await triggerGeneration(req.user, date)
+    res.json({ ...entry.toJSON(), plan })
   }),
 )
 

@@ -34,4 +34,18 @@ function addDays(date, n) {
   return `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}-${pad(dt.getUTCDate())}`
 }
 
-module.exports = { HttpError, wrap, validate, todayStr, dateStr, addDays }
+/**
+ * JSON with object keys sorted recursively, so the same data always serialises to the same
+ * string. Used for the plan's input hash: without it, a change in key order alone would
+ * look like new input and pay for a regeneration.
+ */
+function canonicalJson(value) {
+  if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null"
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`
+  if (value instanceof Date) return JSON.stringify(value.toISOString())
+  if (value instanceof Map) return canonicalJson(Object.fromEntries(value))
+  const keys = Object.keys(value).filter((k) => value[k] !== undefined).sort()
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(value[k])}`).join(",")}}`
+}
+
+module.exports = { HttpError, wrap, validate, todayStr, dateStr, addDays, canonicalJson }

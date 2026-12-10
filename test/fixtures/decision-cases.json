@@ -1,0 +1,191 @@
+[
+  {
+    "name": "nothing answered: no recovery score, default strength focus",
+    "answers": {},
+    "expect": {
+      "score": null,
+      "band": null,
+      "recoveryReasonKeys": [],
+      "kind": "focus",
+      "minutes": 45,
+      "titleTx": "home:recStrength",
+      "summaryTx": "home:summaryFocus",
+      "reasonKeys": ["home:whyFocus"]
+    }
+  },
+  {
+    "name": "severe pain overrides everything: rest",
+    "answers": { "pain": { "hasPain": true, "level": 8 } },
+    "expect": {
+      "score": 44,
+      "band": "low",
+      "recoveryReasonKeys": ["home:whyPain"],
+      "kind": "rest",
+      "minutes": 0,
+      "titleTx": "home:recRest",
+      "summaryTx": "home:summaryRest",
+      "reasonKeys": ["home:whyPainRest"]
+    }
+  },
+  {
+    "name": "energy 1: light day",
+    "answers": { "energy": 1 },
+    "expect": {
+      "score": 42,
+      "band": "low",
+      "recoveryReasonKeys": ["home:whyEnergy"],
+      "kind": "light",
+      "minutes": 20,
+      "titleTx": "home:recLight",
+      "summaryTx": "home:summaryLight",
+      "reasonKeys": ["home:whyLowEnergy"]
+    }
+  },
+  {
+    "name": "soreness 3: light day",
+    "answers": { "soreness": 3 },
+    "expect": {
+      "score": 39,
+      "band": "low",
+      "recoveryReasonKeys": ["home:whySoreness"],
+      "kind": "light",
+      "minutes": 20,
+      "titleTx": "home:recLight",
+      "summaryTx": "home:summaryLight",
+      "reasonKeys": ["home:whyHighSoreness"]
+    }
+  },
+  {
+    "name": "worked example: low band pushes a chosen strength focus down to light",
+    "answers": {
+      "focus": "strength",
+      "minutes": 45,
+      "energy": 2,
+      "soreness": 2,
+      "pain": { "hasPain": true, "location": "leftKnee", "level": 5 }
+    },
+    "sleepHours": 6.2,
+    "expect": {
+      "score": 26,
+      "band": "low",
+      "recoveryReasonKeys": [
+        "home:whyEnergy",
+        "home:whySoreness",
+        "home:whyPain",
+        "home:whySleep"
+      ],
+      "kind": "light",
+      "minutes": 20,
+      "titleTx": "home:recLight",
+      "summaryTx": "home:summaryLight",
+      "reasonKeys": ["home:whyLowRecovery"]
+    }
+  },
+  {
+    "name": "good band: chosen cardio focus, ready to train",
+    "answers": { "focus": "cardio", "energy": 4, "soreness": 0 },
+    "sleepHours": 8,
+    "expect": {
+      "score": 83,
+      "band": "good",
+      "recoveryReasonKeys": ["home:whyEnergy", "home:whySoreness", "home:whySleep"],
+      "kind": "focus",
+      "minutes": 30,
+      "titleTx": "home:recCardio",
+      "summaryTx": "home:summaryFocus",
+      "reasonKeys": ["home:whyFocus", "home:whyReady"]
+    }
+  },
+  {
+    "name": "mild pain at a fair band: focus kept, but taken easy",
+    "answers": {
+      "focus": "mobility",
+      "energy": 3,
+      "soreness": 1,
+      "pain": { "hasPain": true, "location": "shoulders", "level": 2 }
+    },
+    "expect": {
+      "score": 55,
+      "band": "fair",
+      "recoveryReasonKeys": ["home:whyEnergy", "home:whySoreness", "home:whyPain"],
+      "kind": "focus",
+      "minutes": 20,
+      "titleTx": "home:recMobility",
+      "summaryTx": "home:summaryAdapted",
+      "reasonKeys": ["home:whyFocus", "home:whyEasyOnPain"]
+    }
+  },
+  {
+    "name": "explicitly no pain adds 4 and tips into good",
+    "answers": { "energy": 3, "pain": { "hasPain": false } },
+    "expect": {
+      "score": 70,
+      "band": "good",
+      "recoveryReasonKeys": ["home:whyEnergy", "home:whyNoPain"],
+      "kind": "focus",
+      "minutes": 45,
+      "titleTx": "home:recStrength",
+      "summaryTx": "home:summaryFocus",
+      "reasonKeys": ["home:whyFocus", "home:whyReady"]
+    }
+  },
+  {
+    "name": "everything bad at once: score clamps at 5",
+    "answers": {
+      "energy": 1,
+      "soreness": 3,
+      "pain": { "hasPain": true, "location": "back", "level": 10 }
+    },
+    "sleepHours": 0,
+    "expect": {
+      "score": 5,
+      "band": "low",
+      "recoveryReasonKeys": [
+        "home:whyEnergy",
+        "home:whySoreness",
+        "home:whyPain",
+        "home:whySleep"
+      ],
+      "kind": "rest",
+      "minutes": 0,
+      "titleTx": "home:recRest",
+      "summaryTx": "home:summaryRest",
+      "reasonKeys": ["home:whyPainRest"]
+    }
+  },
+  {
+    "name": "sleep bonus is capped at +7",
+    "answers": { "energy": 4, "soreness": 0, "pain": { "hasPain": false } },
+    "sleepHours": 12,
+    "expect": {
+      "score": 89,
+      "band": "good",
+      "recoveryReasonKeys": [
+        "home:whyEnergy",
+        "home:whySoreness",
+        "home:whyNoPain",
+        "home:whySleep"
+      ],
+      "kind": "focus",
+      "minutes": 45,
+      "titleTx": "home:recStrength",
+      "summaryTx": "home:summaryFocus",
+      "reasonKeys": ["home:whyFocus", "home:whyReady"]
+    }
+  },
+  {
+    "name": "sleep alone is enough for a score",
+    "answers": {},
+    "sleepHours": 5,
+    "expect": {
+      "score": 50,
+      "band": "fair",
+      "recoveryReasonKeys": ["home:whySleep"],
+      "kind": "focus",
+      "minutes": 45,
+      "titleTx": "home:recStrength",
+      "summaryTx": "home:summaryFocus",
+      "reasonKeys": ["home:whyFocus"]
+    }
+  }
+]

@@ -6,6 +6,7 @@ const { z } = require("zod")
 const config = require("../config")
 const User = require("../models/User")
 const auth = require("../middleware/auth")
+const { liftProfile } = require("./compat")
 const { profileSchema } = require("./schemas")
 const { wrap, validate, HttpError } = require("../utils/http")
 
@@ -16,18 +17,24 @@ const sign = (user) => jwt.sign({ sub: user.id }, config.jwtSecret, { expiresIn:
 const email = z.string().trim().toLowerCase().email()
 const password = z.string().min(8, "At least 8 characters").max(128)
 
-// The app collects the profile during onboarding, *before* the account exists,
-// so signup accepts it and saves everything in one request.
+// The app collects the profile during onboarding, *before* the account exists, so signup
+// accepts it and saves everything in one request. The flat blob the app keeps in MMKV works
+// too (see routes/compat.js); .strict() makes a typo'd key a 400 instead of silent data loss.
 router.post(
   "/signup",
   validate(
-    z.object({
-      name: z.string().trim().min(1).max(80),
-      email,
-      password,
-      character: z.enum(["woman", "man"]).optional(),
-      profile: profileSchema.optional(),
-    }),
+    z.preprocess(
+      liftProfile,
+      z
+        .object({
+          name: z.string().trim().min(1).max(80),
+          email,
+          password,
+          character: z.enum(["woman", "man"]).optional(),
+          profile: profileSchema.optional(),
+        })
+        .strict(),
+    ),
   ),
   wrap(async (req, res) => {
     const { name, email, password, character, profile } = req.body
